@@ -27,10 +27,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from abi_provenance import capture_inputs, write_inputs  # noqa: E402
 from build_all import (MBEDTLS_SHA256, NBT_AAD_REVISION, PROGRAMS, ROOT, Archive, add_mbedtls, add_nbt_aad, add_repo_sources,
                        write_provenance)  # noqa: E402
+from carplay_deps import add_carplay_deps  # noqa: E402
+from ffmpeg_qnx import add_ffmpeg  # noqa: E402
 
 OPEN_PROGRAMS = ("nbt_android_auto", "native_service", "decode_runner", "fifo_http", "accessory_window", "nbt_knob",
                  "nbt_hwvideo", "nbt_cluster", "audioconn", "nbt_key", "nbt_a2i_beep", "nbt_reset",
-                 "libNbtAndroidAuto.so")
+                 "nbt_decoder", "nbt_carplay", "libNbtAndroidAuto.so")
 HMI_LIBRARIES = ("libAppFramework.A.so", "libCoreFramework.A.so")
 
 
@@ -105,10 +107,15 @@ def main():
     add_mbedtls(archive)
     add_nbt_aad(archive, args.nbt_aad.resolve())
     add_repo_sources(archive)
+    add_carplay_deps(archive)  # lwIP, Monocypher, libopus, FAAD2 for nbt_carplay
+    if "nbt_decoder" in selected:
+        add_ffmpeg(archive)
     archive.close()
     with tarfile.open(archive_path) as tar:
         tar.extractall(work)
     shutil.copy(ROOT / "scripts/build-open.sh", work / "build-open.sh")
+    if "nbt_decoder" in selected:
+        shutil.copy(ROOT / "scripts/build-ffmpeg-qnx.sh", work / "build-ffmpeg-qnx.sh")
     inputs = capture_inputs(ROOT, out, toolchain="open-experimental", selected=selected,
                             nbt_aad=NBT_AAD_REVISION, mbedtls_sha256=MBEDTLS_SHA256)
 
