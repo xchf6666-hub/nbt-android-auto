@@ -25,11 +25,12 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from build_all import NBT_AAD_REVISION, PROGRAMS, ROOT, Archive, add_mbedtls, add_nbt_aad, add_repo_sources  # noqa: E402
+from carplay_deps import add_carplay_deps  # noqa: E402
 from ffmpeg_qnx import add_ffmpeg
 
 OPEN_PROGRAMS = ("oneplus_native", "native_service", "decode_runner", "fifo_http", "nbt_knob",
                  "nbt_hwvideo", "nbt_cluster", "nbt_key", "nbt_a2i_beep", "nbt_decoder",
-                 "nbt_reset", "libNbtAndroidAuto.so")
+                 "nbt_carplay", "nbt_reset", "libNbtAndroidAuto.so")
 
 
 def select_programs(value):
@@ -77,6 +78,7 @@ def main():
     add_mbedtls(archive)
     add_nbt_aad(archive, args.nbt_aad.resolve())
     add_repo_sources(archive)
+    add_carplay_deps(archive)  # lwIP, Monocypher, libopus, FAAD2 for nbt_carplay
     if "nbt_decoder" in selected:
         add_ffmpeg(archive)
     archive.close()
