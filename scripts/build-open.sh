@@ -10,7 +10,7 @@ T=i486-pc-nto-qnx6.5.0
 W=`pwd`
 OUT=$W/out
 A=$W/src/android_auto
-PROGRAMS=${PROGRAMS:-"nbt_android_auto native_service decode_runner fifo_http accessory_window nbt_knob nbt_hwvideo nbt_cluster audioconn nbt_key nbt_a2i_beep nbt_reset libNbtAndroidAuto.so"}
+PROGRAMS=${PROGRAMS:-"nbt_android_auto native_service decode_runner fifo_http accessory_window nbt_knob nbt_hwvideo nbt_cluster audioconn nbt_key nbt_a2i_beep nbt_reset nbt_decoder nbt_carplay libNbtAndroidAuto.so"}
 HMI_MODE=${HMI_MODE:-stubs}
 CC="$T-gcc"
 CXX="$T-g++ -O1 -Wall -D_QNX_SOURCE -std=gnu++0x"
@@ -57,6 +57,55 @@ if want decode_runner; then echo "== decode_runner"; $CXX -O2 -Wextra -DNBT_OPEN
 if want fifo_http; then echo "== fifo_http"; $CXX -O0 -Wextra nbt_fifo_http.cpp -lsocket $LIBS -o $OUT/fifo_http; fi
 if want accessory_window; then echo "== accessory_window"; $CC -Wall -Wextra accessory_window.c $LIBS -o $OUT/accessory_window; fi
 if want nbt_a2i_beep; then echo "== nbt_a2i_beep"; $CC -Wall audio/nbt_a2i_beep.c -lm $LIBS -o $OUT/nbt_a2i_beep; fi
+cd $W
+if want nbt_decoder; then
+  echo "== nbt_decoder"
+  FFCC="$CC" FFWC= FFAR="$AR" FFCACHE="$W/ffmpeg-cache" sh build-ffmpeg-qnx.sh
+  $CC -O2 -Wall -Wextra -std=gnu99 -I$W/ffmpeg-lib/include -I$W/ffmpeg $A/decoder/nbt_decoder.c \
+    $W/ffmpeg-lib/libavcodec.a $W/ffmpeg-lib/libavutil.a -lm $LIBS -o $OUT/nbt_decoder
+fi
+if want nbt_carplay; then
+  echo "== nbt_carplay (CarPlay: lwIP, Monocypher, Mbed TLS, libopus, FAAD2)"
+  if test ! -d $W/lwip/src -o ! -d $W/monocypher/src -o ! -d $W/opus/celt -o ! -d $W/faad2/libfaad; then
+    echo "SKIPPED: no lwIP / Monocypher / libopus / FAAD2 sources"
+  else
+    mkdir -p $W/carplay-obj
+    LW=$W/lwip/src
+    CPINC="-I$W/src/carplay -I$W/src/carplay/lwip_port -I$LW/include -I$W/monocypher/src -I$W/monocypher/src/optional -I$W/opus/include -I$W/faad2/include $TLSINC -DUSBD_TIME_INFINITY=0xFFFFFFFFu"
+    ok=1
+    for c in $LW/core/init.c $LW/core/def.c $LW/core/inet_chksum.c $LW/core/ip.c $LW/core/mem.c $LW/core/memp.c \
+             $LW/core/netif.c $LW/core/pbuf.c $LW/core/sys.c $LW/core/tcp.c $LW/core/tcp_in.c $LW/core/tcp_out.c \
+             $LW/core/timeouts.c $LW/core/udp.c $LW/core/ipv6/ethip6.c $LW/core/ipv6/icmp6.c $LW/core/ipv6/inet6.c \
+             $LW/core/ipv6/ip6.c $LW/core/ipv6/ip6_addr.c $LW/core/ipv6/ip6_frag.c $LW/core/ipv6/mld6.c \
+             $LW/core/ipv6/nd6.c $LW/api/api_lib.c $LW/api/api_msg.c $LW/api/err.c $LW/api/netbuf.c $LW/api/sockets.c \
+             $LW/api/tcpip.c $LW/netif/ethernet.c $W/monocypher/src/monocypher.c \
+             $W/monocypher/src/optional/monocypher-ed25519.c; do
+      $CC -O2 -w -std=gnu99 $CPINC -c $c -o $W/carplay-obj/`basename $c .c`.o || ok=0
+    done
+    O=$W/opus
+    for c in $O/celt/*.c $O/silk/*.c $O/silk/float/*.c $O/src/*.c; do
+      case `basename $c` in opus_custom_demo.c|opus_compare.c|opus_demo.c|repacketizer_demo.c) continue;; esac
+      $CC -O2 -w -std=gnu99 -DOPUS_BUILD -DUSE_ALLOCA -DHAVE_LRINTF -DHAVE_LRINT -I$O/include -I$O/celt -I$O/silk \
+        -I$O/silk/float -c $c -o $W/carplay-obj/opus-`basename $c .c`.o || ok=0
+    done
+    for c in $W/faad2/libfaad/*.c; do
+      $CC -O2 -w -std=gnu99 -DHAVE_INTTYPES_H=1 -DHAVE_MEMCPY=1 -DHAVE_STRING_H=1 -DHAVE_STRINGS_H=1 \
+        -DHAVE_SYS_STAT_H=1 -DHAVE_SYS_TYPES_H=1 -DHAVE_LRINTF=1 -DPACKAGE_VERSION=\"2.11.2\" -I$W/faad2/include \
+        -I$W/faad2/libfaad -c $c -o $W/carplay-obj/faad-`basename $c .c`.o || ok=0
+    done
+    cd $W/src/carplay
+    for c in nbt_carplay cp_util cp_acp cp_usb cp_lockdown cp_iap2 cp_ncm cp_net_lwip cp_bplist cp_crypto cp_airplay \
+             cp_screen cp_audio cp_codec cp_mic cp_input lwip_port/sys_arch; do
+      $CC -O2 -Wall -Wextra -std=gnu99 $CPINC -c $c.c -o $W/carplay-obj/cp-`basename $c`.o || ok=0
+    done
+    cd $W
+    if test $ok = 1 && $CC $W/carplay-obj/*.o $TLSLIBS -lusbdi -Wl,--unresolved-symbols=ignore-all -lm $LIBS -o $OUT/nbt_carplay; then
+      echo "== nbt_carplay built"
+    else
+      echo "SKIPPED: nbt_carplay did not compile"
+    fi
+  fi
+fi
 cd $A/knob
 if want nbt_knob; then echo "== nbt_knob"; $CXX -Iref nbt_knob.cpp ref/dsi_client.cpp ref/most/client.cpp ref/car/ccs_input.cpp $LIBS -o $OUT/nbt_knob; fi
 if want nbt_hwvideo; then echo "== nbt_hwvideo"; $CXX -Iref nbt_hwvideo.cpp ref/dsi_client.cpp ref/most/client.cpp $LIBS -o $OUT/nbt_hwvideo; fi
