@@ -42,6 +42,8 @@ jobs:
           mkdir -p build/toolchain-src
           docker build --platform linux/amd64 -t qnx-open-host toolchain
           toolchain/qnx-open i486-pc-nto-qnx6.5.0-g++ -O2 -o /repo/build/hello_nbt /repo/src/hello_nbt.cpp
+      - name: Install yasm for FFmpeg assembly
+        run: sudo apt-get update && sudo apt-get install -y yasm
       - name: Cross-build supported programs
         run: python3 scripts/build_open.py --output-dir build/open-ci
       - name: Check HMI link contract and artifact contents
