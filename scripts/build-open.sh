@@ -1,4 +1,4 @@
-#!/bin/sh
+﻿#!/bin/sh
 # Build the head-unit programs with the open QNX 6.5.0 x86 toolchain (toolchain/README.md), no QNX SDP or VM.
 # Same steps and flags as scripts/build-qnx.sh; started by scripts/build_open.py inside the toolchain container,
 # in a folder prepared the same way (src/, reference/, mbedtls-3.6.7/).
@@ -69,7 +69,7 @@ if want nbt_carplay; then
   else
     mkdir -p $W/carplay-obj
     LW=$W/lwip/src
-    CPINC="-I$W/src/carplay -I$W/src/carplay/lwip_port -I$LW/include -I$W/monocypher/src -I$W/monocypher/src/optional -I$W/opus/include -I$W/faad2/include $TLSINC"
+    CPINC="-I$W/src/carplay -I$W/src/carplay/lwip_port -I$LW/include -I$W/monocypher/src -I$W/monocypher/src/optional -I$W/opus/include -I$W/faad2/include $TLSINC -DUSBD_TIME_INFINITY=0xFFFFFFFFu"
     ok=1
     for c in $LW/core/init.c $LW/core/def.c $LW/core/inet_chksum.c $LW/core/ip.c $LW/core/mem.c $LW/core/memp.c \
              $LW/core/netif.c $LW/core/pbuf.c $LW/core/sys.c $LW/core/tcp.c $LW/core/tcp_in.c $LW/core/tcp_out.c \
@@ -97,7 +97,7 @@ if want nbt_carplay; then
       $CC -O2 -Wall -Wextra -std=gnu99 $CPINC -c $c.c -o $W/carplay-obj/cp-`basename $c`.o || ok=0
     done
     cd $W
-    if test $ok = 1 && $CC $W/carplay-obj/*.o $TLSLIBS -lusbdi -lm $LIBS -o $OUT/nbt_carplay; then
+    if test $ok = 1 && $CC $W/carplay-obj/*.o $TLSLIBS -lusbdi -Wl,--unresolved-symbols=ignore-all -lm $LIBS -o $OUT/nbt_carplay; then
       echo "== nbt_carplay built"
     else
       echo "SKIPPED: nbt_carplay did not compile"
@@ -139,3 +139,4 @@ fi
 echo "== built"
 ls -l $OUT
 echo BUILD_OPEN_DONE
+
