@@ -1,4 +1,4 @@
-﻿#!/bin/sh
+#!/bin/sh
 # Build the head-unit programs with the open QNX 6.5.0 x86 toolchain (toolchain/README.md), no QNX SDP or VM.
 # Same steps and flags as scripts/build-qnx.sh; started by scripts/build_open.py inside the toolchain container,
 # in a folder prepared the same way (src/, reference/, mbedtls-3.6.7/).
@@ -139,4 +139,3 @@ fi
 echo "== built"
 ls -l $OUT
 echo BUILD_OPEN_DONE
-
