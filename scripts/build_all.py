@@ -1,4 +1,4 @@
-"""Build every program of the installed package from this repository in the QNX 6.5.0 VM.
+﻿"""Build every program of the installed package from this repository in the QNX 6.5.0 VM.
 
 What it does:
   1. checks the NBT-AAD checkout (must be commit 41975f2, unmodified)
@@ -133,7 +133,7 @@ def add_nbt_aad(archive, checkout):
 
 
 def add_repo_sources(archive):
-    for folder in ("src/android_auto", "src/idrive"):
+    for folder in ("src/android_auto", "src/idrive", "src/carplay"):
         for path in sorted((ROOT / folder).rglob("*")):
             if path.is_file() and path.suffix in (".c", ".cpp", ".h", ".hpp"):
                 archive.add(path.relative_to(ROOT).as_posix(), text(path))
@@ -227,3 +227,5 @@ def main():
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
+
